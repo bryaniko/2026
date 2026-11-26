@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Xreyzen — Bryan Iko Rismaputra | Creative Developer, 3D Artist, Game Developer</title>
+  <meta name="description"
+    content="Portfolio of Bryan Iko Rismaputra (Xreyzen): real 3D work, browser games and interactive experiments.">
+  <meta name="theme-color" content="#0D1117">
+  <meta name="color-scheme" content="dark">
+  <link rel="canonical" href="https://bryaniko.github.io/portofolio/">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Xreyzen — Creative Developer, 3D Artist, Game Developer">
+  <meta property="og:description" content="Immersive 3D visuals and interactive experiences by Bryan Iko Rismaputra.">
+  <meta property="og:url" content="https://bryaniko.github.io/portofolio/">
+  <meta property="og:image" content="https://bryaniko.github.io/portofolio/assets/images/KACAMATA.png">
+  <link rel="icon" href="assets/images/profile-avatar.webp" type="image/svg+xml">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet"
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+  <link rel="stylesheet" href="assets/css/tokens.css">
+  <link rel="stylesheet" href="assets/css/layout.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/footer.css">
+  <link rel="stylesheet" href="assets/css/navbar.css">
+  <link rel="stylesheet" href="assets/css/theme.css">
+
+
+  <script>
+    try {
+      var t = localStorage.getItem("xreyzen-theme");
+      document.documentElement.dataset.theme = t === "light" ? "light" : "dark";
+    } catch (e) {
+      document.documentElement.dataset.theme = "dark";
+    }
+
+
+    /* Hide-until-animated only when motion is allowed; auto-disarm if the animation module never loads. */
+    (function () {
+      var r = document.documentElement;
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+      r.classList.add("js-anim");
+      setTimeout(function () {
+        if (!window.__motionReady) r.classList.remove("js-anim");
+      }, 6000);
+    })();
+  </script>
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+    }
+  }
+  </script>
+  <script type="module" src="assets/js/main.js"></script>
+  <script type="module" src="assets/js/extras.js"></script>
+</head>
+
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <canvas id="starfield" aria-hidden="true"></canvas>
+
+  <header class="site-header" id="site-header" data-intro>
+    <div class="container site-header__inner">
+<a class="nav-brand" href="#home" aria-label="Bryan — home">Bryan<span>.</span></a>
+      <nav class="nav" id="site-nav" aria-label="Primary">
+        <ul class="nav__list">
+          <li><a class="nav__link" href="#home" data-nav="home">Home</a></li>
+          <li><a class="nav__link" href="#about" data-nav="about">About</a></li>
+          <li><a class="nav__link" href="#work" data-nav="work">Work</a></li>
+          <li><a class="nav__link" href="#contact" data-nav="contact">Contact</a></li>
+        </ul>
+        <span class="nav__indicator" aria-hidden="true"></span>
+      </nav>
+      <div class="site-header__side">
+        <button class="nav-icon theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to day mode" title="Day mode">
+  <svg class="i-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6"/></svg>
+  <svg class="i-moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg>
+</button>
+<a class="nav-icon" data-github href="https://github.com/bryaniko" target="_blank" rel="noopener" aria-label="GitHub">
+  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+</a>
+        <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Open menu">
+          <span></span><span></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  
+  <main id="main">
+    <!-- HERO -->
+    <section class="hero" id="home" aria-labelledby="hero-title">
+      <div class="hero__mark" aria-hidden="true" data-scroll-speed="0.25">XREYZEN</div>
+      <span class="floater floater--a mono" aria-hidden="true" data-depth="0.7">X 0.00 · Y 1.00</span>
+      <span class="floater floater--b mono" aria-hidden="true" data-depth="1.1">&gt;////&lt;</span>
+      <span class="floater floater--c mono" aria-hidden="true" data-depth="0.5">+ 3D / WEB / GAME</span>
+      <div class="container hero__grid">
+        <div class="hero__copy">
+          <p class="eyebrow" id="hero-eyebrow" data-intro>Creative Developer · 3D Artist · Game Developer</p>
+          <h1 class="hero__title" id="hero-title" data-intro-split>I create immersive 3D visuals and interactive
+            experiences.</h1>
+          <p class="hero__lead" data-intro>I’m Bryan Iko Rismaputra, also known as Xreyzen. I explore the space between
+            3D art, game development, and the web—turning ideas into visual and interactive experiences.</p>
+          <div class="hero__cta" data-intro>
+            <a class="btn btn--primary" href="#work" data-magnetic>Explore selected work</a>
+            <a class="btn btn--ghost" href="#contact" data-magnetic>Get in touch</a>
+          </div>
+        </div>
+
+        <div class="term" id="term" data-intro data-depth="0.2">
+          <div class="term__bar">
+            <span class="term__dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <div class="term__tabs" role="group" aria-label="Skill groups"></div>
+          </div>
+          <pre class="term__body" aria-hidden="true"><code class="term__code"></code></pre>
+          <ul class="sr-only term__sr"></ul>
+        </div>
+      </div>
+    </section>
+
+        <!-- ABOUT + TOOLKIT -->
+    <section class="section" id="about" aria-labelledby="about-title">
+      <div class="container">
+        <div class="about">
+          <div class="portrait" data-reveal>
+            <img src="assets/images/profile-avatar.webp" alt="Avatar of Bryan Iko Rismaputra" loading="lazy">
+          </div>
+          <div class="about__text">
+            <p class="eyebrow" data-reveal>About</p>
+            <h2 class="section__title" id="about-title" data-split>Curious about how things are made.</h2>
+            <p data-reveal>I’m Bryan Iko Rismaputra — Xreyzen online. I’m studying Information Technology at Politeknik
+              Negeri Jember and keep exploring the space between 3D art, game development and the web.</p>
+            <p data-reveal>I like projects where something you can drag, rotate or play makes an idea easier to
+              understand. This portfolio is a work in progress: more renders and projects will land here as I finish
+              them.</p>
+          </div>
+        </div>
+
+        <div class="skills" aria-label="Toolkit">
+          <div class="skill" data-reveal>
+            <h3 class="skill__head"><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 3 3.5 7.5v9L12 21l8.5-4.5v-9z" />
+                <path d="M3.5 7.5 12 12l8.5-4.5M12 12v9" />
+              </svg>3D &amp; Visuals</h3>
+            <ul>
+              <li>Blender</li>
+              <li>3D modeling</li>
+              <li>GLB / glTF for the web</li>
+            </ul>
+          </div>
+          <div class="skill" data-reveal>
+            <h3 class="skill__head"><svg viewBox="0 0 24 24" aria-hidden="true">
+                <rect x="3" y="7" width="18" height="11" rx="4" />
+                <path d="M8 10v5M5.5 12.5h5M15.5 11.5h.01M18 14h.01" />
+              </svg>Games &amp; Interaction</h3>
+            <ul>
+              <li>Game prototyping</li>
+              <li>Interaction design</li>
+              <li>C# <small>basics</small></li>
+            </ul>
+          </div>
+          <div class="skill" data-reveal>
+            <h3 class="skill__head"><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m8 8-5 4 5 4M16 8l5 4-5 4M14 5l-4 14" />
+              </svg>Creative Web</h3>
+            <ul>
+              <li>HTML · CSS · JavaScript</li>
+              <li>three.js · WebGL <small>exploring</small></li>
+              <li>anime.js</li>
+            </ul>
+          </div>
+          <div class="skill" data-reveal>
+            <h3 class="skill__head"><svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M14.5 6.5a4 4 0 0 0-5 5L3 18l3 3 6.5-6.5a4 4 0 0 0 5-5l-2.5 2.5-2.5-.5-.5-2.5z" />
+              </svg>Tools</h3>
+            <ul>
+              <li>Git &amp; GitHub</li>
+              <li>Figma</li>
+              <li>VS Code</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- WORK -->
+    <section class="section" id="work" aria-labelledby="work-title">
+      <div class="container">
+        <div class="section__head">
+          <div>
+            <p class="eyebrow" data-reveal>Selected work</p>
+            <h2 class="section__title" id="work-title" data-split>Pick a record from the ledge.</h2>
+            <p class="section__lede" data-reveal>Click a case: the camera moves in, the lid opens and the disc comes out
+              with the details.</p>
+          </div>
+        </div>
+        <div class="ledge" id="ledge" data-state="idle" data-reveal>
+          <div class="ledge__viewport" id="ledge-viewport"></div>
+          <ul class="sr-only ledge__list" id="ledge-list" aria-label="Projects"></ul>
+          <p class="ledge__tip mono" id="ledge-tip" hidden></p>
+          <p class="ledge__hint mono" id="ledge-hint">Click a case to open it</p>
+          <aside class="lpanel" id="ledge-panel" role="dialog" aria-modal="false" aria-labelledby="lp-title" hidden>
+            <button class="lpanel__close" type="button" id="lp-close"
+              aria-label="Close and put the record back">×</button>
+            <p class="eyebrow" id="lp-kicker"></p>
+            <h3 class="lpanel__title" id="lp-title" tabindex="-1"></h3>
+            <span class="status" id="lp-status"></span>
+            <p class="lpanel__text" id="lp-text"></p>
+            <p class="dialog__note" id="lp-note" hidden></p>
+            <ul class="tags" id="lp-tags"></ul>
+            <div class="lpanel__actions">
+              <a class="btn btn--primary btn--sm" id="lp-demo" href="#">Open demo ↗</a>
+              <a class="btn btn--ghost btn--sm" href="https://github.com/bryaniko/portofolio" target="_blank"
+                rel="noopener">Source ↗</a>
+            </div>
+            <div class="lpanel__nav">
+              <button type="button" data-step="-1">← Previous</button>
+              <button type="button" data-step="1">Next →</button>
+            </div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3D SHOWCASE -->
+    <section class="section" id="showcase" aria-labelledby="showcase-title">
+      <div class="container">
+        <div class="section__head">
+          <div>
+            <p class="eyebrow" data-reveal>3D Showcase</p>
+            <h2 class="section__title" id="showcase-title" data-split>One model, up close.</h2>
+            <p class="section__lede" data-reveal>The glasses model from the AR viewer, loaded live in three.js. Switch
+              the shading to inspect the surface and the mesh.</p>
+          </div>
+        </div>
+
+        <div class="showcase">
+          <div data-reveal>
+            <div class="viewer" id="showcase-viewer" data-state="poster">
+              <div class="stage__spot" aria-hidden="true"></div>
+              <div class="stage__grid" aria-hidden="true"></div>
+              <i class="stage__tick stage__tick--tl" aria-hidden="true"></i>
+              <i class="stage__tick stage__tick--tr" aria-hidden="true"></i>
+              <i class="stage__tick stage__tick--bl" aria-hidden="true"></i>
+              <i class="stage__tick stage__tick--br" aria-hidden="true"></i>
+              <img class="stage__poster" src="assets/images/KACAMATA.png" alt="" loading="lazy" decoding="async">
+              <div class="stage__viewport" role="img" aria-label="Interactive 3D model of the glasses. Drag to rotate.">
+              </div>
+              <span class="viewer__label">02 / Shading: <b data-mode-label>Render</b></span>
+              <span class="stage__readout" data-readout aria-hidden="true">AZ 000° · EL 00°</span>
+              <span class="stage__status" role="status" aria-live="polite">Loads when you scroll here…</span>
+              <div class="viewer__toolbar" role="toolbar" aria-label="Viewer controls">
+                <div class="seg" role="group" aria-label="Shading mode">
+                  <button class="seg__btn" type="button" data-mode="render" aria-pressed="true">Render</button>
+                  <button class="seg__btn" type="button" data-mode="wireframe" aria-pressed="false">Wireframe</button>
+                  <button class="seg__btn" type="button" data-mode="clay" aria-pressed="false">Clay</button>
+                </div>
+                <button class="tool-btn" type="button" data-action="rotate" aria-pressed="true">Auto-rotate</button>
+                <button class="tool-btn" type="button" data-action="reset">Reset view</button>
+              </div>
+            </div>
+            <ul class="rail" aria-label="3D studies">
+              <li class="rail__item rail__item--active"><img src="assets/images/KACAMATA.png" alt=""
+                  loading="lazy"><span class="rail__tag">01 · Glasses</span></li>
+              <li class="rail__item rail__item--empty">02 · Reserved</li>
+              <li class="rail__item rail__item--empty">03 · Reserved</li>
+            </ul>
+          </div>
+
+          <aside class="panel" data-reveal aria-labelledby="panel-title">
+            <p class="eyebrow">3D &amp; Art</p>
+            <h3 class="panel__title" id="panel-title">Glasses — AR Viewer</h3>
+            <p class="panel__text">A real GLB model of a pair of glasses, rendered in the browser. Drag to orbit it,
+              then change the shading to see the surface and the topology.</p>
+            <dl class="specs">
+              <div>
+                <dt>Format</dt>
+                <dd>GLB (glTF binary)</dd>
+              </div>
+              <div>
+                <dt>Triangles</dt>
+                <dd data-stat="tris">—</dd>
+              </div>
+              <div>
+                <dt>Meshes</dt>
+                <dd data-stat="meshes">—</dd>
+              </div>
+              <div>
+                <dt>Viewer</dt>
+                <dd>three.js · WebGL</dd>
+              </div>
+            </dl>
+            <div class="panel__actions">
+              <a class="btn btn--primary btn--sm" href="kacamata/">Open AR viewer</a>
+            </div>
+            <p class="note">More studies in progress — new renders will be added here as they are finished.</p>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+
+    <!-- CONTACT -->
+    <section class="section" id="contact" aria-labelledby="contact-title">
+      <div class="container">
+        <div class="contact" data-reveal>
+          <p class="eyebrow">Contact</p>
+          <h2 class="section__title" id="contact-title">Have an idea worth building?</h2>
+          <p class="contact__text">A project, a collaboration, or a question about how something here was made — reach
+            out.</p>
+          <div class="contact__actions">
+            <a class="btn btn--primary" id="email-link" href="#contact" data-magnetic hidden>Email me</a>
+            <a class="btn btn--ghost" id="github-link" href="https://github.com/bryaniko" target="_blank" rel="noopener"
+              data-magnetic>GitHub ↗</a>
+            <a class="btn btn--ghost" id="cv-link" href="#contact" download data-magnetic hidden>Download CV</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+      <footer class="foot" id="site-footer">
+
+
+    
+    <div class="foot__sea" id="foot-sea">
+      <canvas class="foot__aqua" id="aquarium" aria-hidden="true"></canvas>
+      <div class="container foot__lettering">
+        <p class="foot__name" id="foot-name"> \-_-/</p>
+      </div>
+    </div>
+
+    <div class="container foot__bar">
+      <span class="foot__copy">© <span id="year">2026</span> Bryan Iko Rismaputra</span>
+      <button class="sig" id="sig" type="button" aria-label="Xreyzen signature">Xreyzen <span aria-hidden="true">&gt;////&lt;</span></button>
+      <a class="foot__totop" href="#home"><span aria-hidden="true"></span> Back to top <span aria-hidden="true">↗</span></a>
+    </div>
+
+
+  </footer>
+
+
+  <dialog class="dialog" id="project-dialog" aria-labelledby="dialog-title">
+    <div class="dialog__panel" id="dialog-panel">
+      <button class="dialog__close" type="button" data-close aria-label="Close project details">×</button>
+      <div class="dialog__media" id="dialog-media"></div>
+      <div class="dialog__content">
+        <p class="eyebrow" id="dialog-kicker"></p>
+        <h2 class="dialog__title" id="dialog-title"></h2>
+        <span class="status" id="dialog-status"></span>
+        <p class="dialog__text" id="dialog-text"></p>
+        <p class="dialog__note" id="dialog-note" hidden></p>
+        <ul class="tags" id="dialog-tags"></ul>
+        <div class="dialog__actions">
+          <a class="btn btn--primary btn--sm" id="dialog-demo" href="#">Open demo</a>
+          <a class="btn btn--ghost btn--sm" id="dialog-source" href="https://github.com/bryaniko/portofolio"
+            target="_blank" rel="noopener">Source ↗</a>
+        </div>
+        <div class="dialog__nav">
+          <button type="button" data-step="-1">← Previous</button>
+          <button type="button" data-step="1">Next →</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+</body>
+
+</html>

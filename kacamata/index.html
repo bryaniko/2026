@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="id" data-color-mode="dark" data-dark-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Glasses - AR Viewer</title>
+    <script type="module" src="https://unpkg.com/@google/model-viewer/dist/model-viewer.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --color-canvas-default: #0d1117;
+            --color-canvas-subtle: #161b22;
+            --color-border-default: #30363d;
+            --color-border-muted: #21262d;
+            --color-fg-default: #c9d1d9;
+            --color-fg-muted: #8b949e;
+            --color-accent-fg: #58a6ff;
+            --color-accent-emphasis: #1f6feb;
+            --color-success-fg: #3fb950;
+            --color-danger-fg: #f85149;
+            --color-neutral-muted: rgba(110,118,129,0.4);
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans', Helvetica, Arial, sans-serif;
+            background-color: var(--color-canvas-default);
+            color: var(--color-fg-default);
+            line-height: 1.5;
+            font-size: 14px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 0 24px;
+        }
+
+        /* Header */
+        header {
+            background-color: var(--color-canvas-subtle);
+            border-bottom: 1px solid var(--color-border-default);
+            padding: 16px 0;
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(8px);
+        }
+
+        .header-content {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .logo {
+            font-weight: 600;
+            font-size: 16px;
+            color: var(--color-fg-default);
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            background: var(--color-canvas-default);
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            font-size: 12px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--color-success-fg);
+            animation: pulse 2s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        /* Main Layout */
+        main {
+            padding: 24px 0;
+        }
+
+        .viewer-layout {
+            display: grid;
+            grid-template-columns: 1fr 360px;
+            gap: 24px;
+            min-height: calc(100vh - 200px);
+        }
+
+        /* Model Viewer */
+        .viewer-container {
+            background: var(--color-canvas-subtle);
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        model-viewer {
+            width: 100%;
+            height: 700px;
+            background: var(--color-canvas-default);
+            --progress-bar-color: var(--color-accent-fg);
+        }
+
+        /* AR Controls Overlay (shown in AR mode) */
+        .ar-controls-overlay {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(to top, rgba(13, 17, 23, 0.95), transparent);
+            padding: 100px 20px 20px;
+            display: none;
+            z-index: 10;
+        }
+
+        .ar-controls-overlay.active {
+            display: block;
+        }
+
+        .ar-control-panel {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .ar-control-btn {
+            background: rgba(22, 27, 34, 0.9);
+            border: 1px solid var(--color-border-default);
+            color: var(--color-fg-default);
+            padding: 16px;
+            border-radius: 8px;
+            cursor: pointer;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            transition: all 0.2s ease;
+        }
+
+        .ar-control-btn:active {
+            transform: scale(0.95);
+            background: var(--color-accent-emphasis);
+        }
+
+        .ar-control-btn.active {
+            background: var(--color-accent-emphasis) !important;
+            color: white;
+            box-shadow: 0 0 16px rgba(88, 166, 255, 0.5);
+        }
+
+        .ar-control-btn svg {
+            width: 24px;
+            height: 24px;
+            fill: var(--color-fg-default);
+        }
+
+        /* Controls Panel */
+        .controls-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            max-height: calc(100vh - 140px);
+            overflow-y: auto;
+            scrollbar-width: none; /* Firefox */
+        }
+
+        .controls-panel::-webkit-scrollbar {
+            display: none; /* Chrome, Safari, Edge */
+        }
+
+        .control-card {
+            background: var(--color-canvas-subtle);
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            padding: 16px;
+        }
+
+        .control-header {
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: var(--color-fg-muted);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .control-header svg {
+            width: 14px;
+            height: 14px;
+            fill: var(--color-fg-muted);
+        }
+
+        .control-btn {
+            width: 100%;
+            background: var(--color-canvas-default);
+            border: 1px solid var(--color-border-default);
+            color: var(--color-fg-default);
+            padding: 10px 14px;
+            border-radius: 6px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .control-btn:hover {
+            background: var(--color-neutral-muted);
+            border-color: var(--color-fg-muted);
+        }
+
+        .control-btn.active {
+            background: var(--color-accent-emphasis);
+            border-color: var(--color-accent-emphasis);
+            color: white;
+        }
+
+        .control-btn svg {
+            width: 16px;
+            height: 16px;
+            fill: currentColor;
+        }
+
+        .control-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+        }
+
+        /* Slider Control */
+        .slider-control {
+            margin-top: 12px;
+        }
+
+        .slider-label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: var(--color-fg-muted);
+            margin-bottom: 8px;
+        }
+
+        .slider-value {
+            color: var(--color-accent-fg);
+            font-weight: 600;
+            font-family: 'SF Mono', Monaco, monospace;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            height: 4px;
+            background: var(--color-border-default);
+            border-radius: 2px;
+            outline: none;
+            -webkit-appearance: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: var(--color-accent-fg);
+            border-radius: 50%;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 16px;
+            height: 16px;
+            background: var(--color-accent-fg);
+            border-radius: 50%;
+            cursor: pointer;
+            border: none;
+        }
+
+        /* Info Badge */
+        .info-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            background: var(--color-canvas-default);
+            border: 1px solid var(--color-border-default);
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .info-badge.success {
+            border-color: var(--color-success-fg);
+            color: var(--color-success-fg);
+        }
+
+        /* Instruction Panel */
+        .instruction-panel {
+            background: linear-gradient(135deg, rgba(88, 166, 255, 0.1), rgba(31, 111, 235, 0.05));
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            padding: 12px;
+            font-size: 12px;
+            line-height: 1.6;
+        }
+
+        .instruction-panel h4 {
+            font-size: 13px;
+            margin-bottom: 8px;
+            color: var(--color-accent-fg);
+        }
+
+        .instruction-panel ul {
+            list-style: none;
+            padding: 0;
+        }
+
+        .instruction-panel li {
+            padding: 4px 0;
+            padding-left: 20px;
+            position: relative;
+        }
+
+        .instruction-panel li::before {
+            content: '→';
+            position: absolute;
+            left: 0;
+            color: var(--color-accent-fg);
+        }
+
+        /* Responsive */
+        @media (max-width: 968px) {
+            .viewer-layout {
+                grid-template-columns: 1fr;
+            }
+
+            model-viewer {
+                height: 500px;
+            }
+
+            .ar-control-panel {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        /* Custom AR Button */
+        .ar-button-custom {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: var(--color-accent-emphasis);
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            box-shadow: 0 4px 16px rgba(31, 111, 235, 0.4);
+            transition: all 0.2s ease;
+            z-index: 5;
+        }
+
+        .ar-button-custom:hover {
+            background: #1a56db;
+            transform: translateX(-50%) translateY(-2px);
+            box-shadow: 0 6px 20px rgba(31, 111, 235, 0.5);
+        }
+
+        .ar-button-custom svg {
+            width: 20px;
+            height: 20px;
+            fill: white;
+        }
+
+        /* Keyboard shortcuts hint */
+        .shortcuts-hint {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--color-canvas-subtle);
+            border: 1px solid var(--color-border-default);
+            border-radius: 6px;
+            padding: 12px 16px;
+            font-size: 11px;
+            color: var(--color-fg-muted);
+            max-width: 200px;
+            z-index: 50;
+        }
+
+        .shortcuts-hint kbd {
+            background: var(--color-canvas-default);
+            padding: 2px 6px;
+            border-radius: 3px;
+            border: 1px solid var(--color-border-default);
+            font-family: monospace;
+            font-size: 10px;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <div class="header-content">
+                <div class="logo">Glasses - AR Viewer</div>
+                <div class="status-indicator">
+                    <span class="status-dot" id="statusDot"></span>
+                    <span id="statusText">Ready</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="container">
+            <div class="viewer-layout">
+                <!-- Model Viewer -->
+                <div class="viewer-container">
+                    <model-viewer 
+                        id="modelViewer"
+                        src="path/kacamata.glb"
+                        ios-src="path/kacamata.usdz"
+                        alt="Kacamata 3D Model"
+                        ar
+                        ar-modes="webxr scene-viewer quick-look"
+                        ar-scale="auto"
+                        camera-controls
+                        auto-rotate
+                        shadow-intensity="1"
+                        environment-image="neutral"
+                        exposure="1"
+                        interaction-prompt="none">
+                        
+                        <!-- Custom AR Button -->
+                        <button slot="ar-button" class="ar-button-custom" id="arButton">
+                            <svg viewBox="0 0 24 24">
+                                <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/>
+                            </svg>
+                            Aktifkan AR Mode
+                        </button>
+                    </model-viewer>
+
+                    <!-- AR Controls Overlay (shown when in AR) -->
+                    <div class="ar-controls-overlay" id="arControlsOverlay">
+                        <div class="ar-control-panel">
+                            <button class="ar-control-btn" onclick="arPlace()" id="arPlaceBtn">
+                                <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z"/></svg>
+                                Place
+                            </button>
+                            <button class="ar-control-btn" onclick="arRotateLeft()">
+                                <svg viewBox="0 0 24 24"><path d="M7.11 8.53L5.7 7.11C4.8 8.27 4.24 9.61 4.07 11h2.02c.14-.87.49-1.72 1.02-2.47zM6.09 13H4.07c.17 1.39.72 2.73 1.62 3.89l1.41-1.42c-.52-.75-.87-1.59-1.01-2.47zm1.01 5.32c1.16.9 2.51 1.44 3.9 1.61V17.9c-.87-.15-1.71-.49-2.46-1.03L7.1 18.32zM13 4.07V1L8.45 5.55 13 10V6.09c2.84.48 5 2.94 5 5.91s-2.16 5.43-5 5.91v2.02c3.95-.49 7-3.85 7-7.93s-3.05-7.44-7-7.93z"/></svg>
+                                Putar Kiri
+                            </button>
+                            <button class="ar-control-btn" onclick="arRotateRight()">
+                                <svg viewBox="0 0 24 24"><path d="M15.55 5.55L11 1v3.07C7.06 4.56 4 7.92 4 12s3.05 7.44 7 7.93v-2.02c-2.84-.48-5-2.94-5-5.91s2.16-5.43 5-5.91V10l4.55-4.45zM19.93 11c-.17-1.39-.72-2.73-1.62-3.89l-1.42 1.42c.54.75.88 1.6 1.02 2.47h2.02zM13 17.9v2.02c1.39-.17 2.74-.71 3.9-1.61l-1.44-1.44c-.75.54-1.59.89-2.46 1.03zm3.89-2.42l1.42 1.41c.9-1.16 1.45-2.5 1.62-3.89h-2.02c-.14.87-.48 1.72-1.02 2.48z"/></svg>
+                                Putar Kanan
+                            </button>
+                            <button class="ar-control-btn" onclick="arScaleUp()">
+                                <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zm-8-2h2v-4h4v-2h-4V7h-2v4H7v2h4z"/></svg>
+                                Perbesar
+                            </button>
+                            <button class="ar-control-btn" onclick="arScaleDown()">
+                                <svg viewBox="0 0 24 24"><path d="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H5V5h14v14zM7 11h10v2H7z"/></svg>
+                                Perkecil
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Controls Panel -->
+                <div class="controls-panel">
+                    <!-- AR Configuration -->
+                    <div class="control-card">
+                        <div class="control-header">
+                            <svg viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 14H4V8h16v10z"/></svg>
+                            AR Configuration
+                        </div>
+                        <button class="control-btn" onclick="toggleARMode()" id="arModeBtn">
+                            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
+                            Aktifkan AR
+                        </button>
+                        
+                        <div class="slider-control">
+                            <div class="slider-label">
+                                <span>AR Scale</span>
+                                <span class="slider-value" id="arScaleValue">1.0x</span>
+                            </div>
+                            <input type="range" id="arScale" min="0.5" max="3" step="0.1" value="1" oninput="updateARScale(this.value)">
+                        </div>
+
+                        <div style="margin-top: 12px;">
+                            <div class="slider-label">
+                                <span>Placement</span>
+                            </div>
+                            <div class="control-grid">
+                                <button class="control-btn" onclick="setARPlacement('floor')" id="placementFloor">
+                                    Floor
+                                </button>
+                                <button class="control-btn" onclick="setARPlacement('wall')" id="placementWall">
+                                    Wall
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Model Rotation -->
+                    <div class="control-card">
+                        <div class="control-header">
+                            <svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6c3.31 0 6 2.69 6 6 0 1.01-.25 1.97-.7 2.8l1.46 1.46C19.54 15.03 20 13.57 20 12c0-4.42-3.58-8-8-8zm0 14c-3.31 0-6-2.69-6-6 0-1.01.25-1.97.7-2.8L5.24 7.74C4.46 8.97 4 10.43 4 12c0 4.42 3.58 8 8 8v3l4-4-4-4v3z"/></svg>
+                            Manual Rotation
+                        </div>
+                        <div class="slider-control">
+                            <div class="slider-label">
+                                <span>Rotate Y</span>
+                                <span class="slider-value" id="rotateYValue">0°</span>
+                            </div>
+                            <input type="range" id="rotateY" min="0" max="360" step="5" value="0" oninput="updateRotation(this.value)">
+                        </div>
+                        <div class="control-grid" style="margin-top: 12px;">
+                            <button class="control-btn" onclick="rotateModel(-45)">← 45°</button>
+                            <button class="control-btn" onclick="rotateModel(45)">45° →</button>
+                            <button class="control-btn" onclick="resetRotation()">Reset</button>
+                            <button class="control-btn" onclick="toggleAutoRotate()" id="autoRotateBtn">
+                                Pause
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Camera Views -->
+                    <div class="control-card">
+                        <div class="control-header">
+                            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+                            Camera Views
+                        </div>
+                        <div class="control-grid">
+                            <button class="control-btn" onclick="setCameraView('front')">Front</button>
+                            <button class="control-btn" onclick="setCameraView('back')">Back</button>
+                            <button class="control-btn" onclick="setCameraView('left')">Left</button>
+                            <button class="control-btn" onclick="setCameraView('right')">Right</button>
+                            <button class="control-btn" onclick="setCameraView('top')">Top</button>
+                            <button class="control-btn" onclick="setCameraView('reset')">Reset</button>
+                        </div>
+                    </div>
+
+                    <!-- Lighting -->
+                    <div class="control-card">
+                        <div class="control-header">
+                            <svg viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 17.93c-3.95-.49-7-3.85-7-7.93 0-.62.08-1.21.21-1.79L9 15v1c0 1.1.9 2 2 2v1.93zm6.9-2.54c-.26-.81-1-1.39-1.9-1.39h-1v-3c0-.55-.45-1-1-1H8v-2h2c.55 0 1-.45 1-1V7h2c1.1 0 2-.9 2-2v-.41c2.93 1.19 5 4.06 5 7.41 0 2.08-.8 3.97-2.1 5.39z"/></svg>
+                            Lighting
+                        </div>
+                        <div class="slider-control">
+                            <div class="slider-label">
+                                <span>Exposure</span>
+                                <span class="slider-value" id="exposureValue">1.0</span>
+                            </div>
+                            <input type="range" id="exposure" min="0.5" max="2" step="0.1" value="1" oninput="updateExposure(this.value)">
+                        </div>
+                        <div class="slider-control">
+                            <div class="slider-label">
+                                <span>Shadow</span>
+                                <span class="slider-value" id="shadowValue">1.0</span>
+                            </div>
+                            <input type="range" id="shadow" min="0" max="2" step="0.1" value="1" oninput="updateShadow(this.value)">
+                        </div>
+                    </div>
+
+                    <!-- AR Instructions -->
+                    <div class="instruction-panel">
+                        <h4>📱 AR Controls</h4>
+                        <ul>
+                            <li>Tap "Aktifkan AR" untuk masuk AR mode</li>
+                            <li>Arahkan kamera ke permukaan datar</li>
+                            <li>Gunakan tombol overlay untuk kontrol</li>
+                            <li>Pinch untuk zoom, drag untuk rotate</li>
+                            <li>Tap objek untuk reposition</li>
+                        </ul>
+                    </div>
+
+                    <!-- Status Info -->
+                    <div class="control-card">
+                        <div class="control-header">Status</div>
+                        <div style="display: flex; flex-direction: column; gap: 8px;">
+                            <div class="info-badge success">
+                                <svg viewBox="0 0 16 16" width="12" height="12"><path fill="currentColor" d="M8 0a8 8 0 110 16A8 8 0 018 0zM6.78 10.53L5.22 8.97l-1.06 1.06 2.62 2.62 5.66-5.66-1.06-1.06-4.6 4.6z"/></svg>
+                                Model Ready
+                            </div>
+                            <div class="info-badge" id="arSupportBadge">
+                                <svg viewBox="0 0 16 16" width="12" height="12"><path fill="currentColor" d="M8 0a8 8 0 110 16A8 8 0 018 0zM6.5 5a1.5 1.5 0 100 3 1.5 1.5 0 000-3zm3 0a1.5 1.5 0 100 3 1.5 1.5 0 000-3zM8 11.5a3 3 0 01-2.5-1.35l-.5.87A4 4 0 008 13a4 4 0 002.5-1.35l-.5-.87A3 3 0 018 11.5z"/></svg>
+                                Checking AR...
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Keyboard Shortcuts Hint -->
+    <div class="shortcuts-hint">
+        <strong>Shortcuts:</strong><br>
+        <kbd>R</kbd> Reset view<br>
+        <kbd>Space</kbd> Toggle rotation<br>
+        <kbd>←/→</kbd> Rotate<br>
+        <kbd>A</kbd> Activate AR
+    </div>
+
+    <script>
+        const modelViewer = document.getElementById('modelViewer');
+        const arControlsOverlay = document.getElementById('arControlsOverlay');
+        let currentRotation = 0;
+        let autoRotating = true;
+        let currentARScale = 1.0;
+        let arPlacement = 'floor';
+        let isInAR = false;
+        let isPlaced = false;
+        let arSession = null;
+        let initialPlacePosition = null;
+        let placedTransform = null;
+
+        // Model loaded
+        modelViewer.addEventListener('load', () => {
+            console.log('Model loaded successfully');
+            updateARSupport();
+        });
+
+        // AR session started
+        modelViewer.addEventListener('ar-status', (event) => {
+            if (event.detail.status === 'session-started') {
+                isInAR = true;
+                isPlaced = false;
+                arControlsOverlay.classList.add('active');
+                document.getElementById('statusText').textContent = 'AR Active';
+                document.getElementById('arPlaceBtn').textContent = 'Place';
+                document.getElementById('arPlaceBtn').classList.remove('active');
+                
+                // Start tracking camera motion
+                startCameraTracking();
+                console.log('AR session started');
+            } else if (event.detail.status === 'not-presenting') {
+                isInAR = false;
+                isPlaced = false;
+                arControlsOverlay.classList.remove('active');
+                document.getElementById('statusText').textContent = 'Ready';
+                console.log('AR session ended');
+            }
+        });
+
+        // Place Object Function
+        function arPlace() {
+            if (!isInAR) return;
+            
+            if (!isPlaced) {
+                // First click: Lock position
+                isPlaced = true;
+                initialPlacePosition = {
+                    scale: currentARScale,
+                    rotation: currentRotation
+                };
+                
+                // Store current transform
+                placedTransform = {
+                    cameraOrbit: modelViewer.cameraOrbit,
+                    scale: modelViewer.scale,
+                    position: modelViewer.position
+                };
+                
+                // Update button
+                const btn = document.getElementById('arPlaceBtn');
+                btn.textContent = 'Unplace';
+                btn.classList.add('active');
+                
+                // Disable rotate and scale buttons while placed
+                disableARControls(true);
+                
+                console.log('Object placed at position:', initialPlacePosition);
+                showPlacementFeedback('Object locked in place ✓');
+            } else {
+                // Second click: Unlock position
+                isPlaced = false;
+                initialPlacePosition = null;
+                placedTransform = null;
+                
+                // Update button
+                const btn = document.getElementById('arPlaceBtn');
+                btn.textContent = 'Place';
+                btn.classList.remove('active');
+                
+                // Enable rotate and scale buttons
+                disableARControls(false);
+                
+                console.log('Object placement released');
+                showPlacementFeedback('Object placement released');
+            }
+        }
+
+        // Disable/Enable AR Control Buttons
+        function disableARControls(disable) {
+            const buttons = document.querySelectorAll('.ar-control-btn:not(#arPlaceBtn)');
+            buttons.forEach(btn => {
+                btn.disabled = disable;
+                btn.style.opacity = disable ? '0.5' : '1';
+                btn.style.pointerEvents = disable ? 'none' : 'auto';
+            });
+        }
+
+        // Show placement feedback
+        function showPlacementFeedback(message) {
+            const feedback = document.createElement('div');
+            feedback.style.cssText = `
+                position: fixed;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                background: rgba(31, 111, 235, 0.95);
+                color: white;
+                padding: 16px 24px;
+                border-radius: 8px;
+                font-size: 14px;
+                font-weight: 600;
+                z-index: 1000;
+                animation: slideDown 0.3s ease;
+            `;
+            feedback.textContent = message;
+            document.body.appendChild(feedback);
+            
+            setTimeout(() => {
+                feedback.style.animation = 'slideUp 0.3s ease';
+                setTimeout(() => feedback.remove(), 300);
+            }, 2000);
+        }
+
+        // Track Camera Motion
+        function startCameraTracking() {
+            // Use model-viewer's built-in camera tracking
+            const trackCamera = setInterval(() => {
+                if (!isInAR) {
+                    clearInterval(trackCamera);
+                    return;
+                }
+
+                if (isPlaced && placedTransform) {
+                    // Camera motion detected - maintain locked position
+                    // The object stays in the same world position while camera moves
+                    console.log('Tracking camera motion - object position locked');
+                }
+            }, 100);
+        }
+
+        // Check AR Support
+        function updateARSupport() {
+            const badge = document.getElementById('arSupportBadge');
+            if (modelViewer.canActivateAR) {
+                badge.innerHTML = '<svg viewBox="0 0 16 16" width="12" height="12"><path fill="currentColor" d="M8 0a8 8 0 110 16A8 8 0 018 0zM6.78 10.53L5.22 8.97l-1.06 1.06 2.62 2.62 5.66-5.66-1.06-1.06-4.6 4.6z"/></svg> AR Supported';
+                badge.classList.add('success');
+            } else {
+                badge.innerHTML = '<svg viewBox="0 0 16 16" width="12" height="12"><path fill="currentColor" d="M8 0a8 8 0 100 16A8 8 0 008 0zM7 11V9h2v2H7zm0-8v6h2V3H7z"/></svg> AR Not Available';
+            }
+        }
+
+        // Toggle AR Mode
+        function toggleARMode() {
+            if (modelViewer.canActivateAR) {
+                modelViewer.activateAR();
+            } else {
+                alert('AR tidak didukung di perangkat ini. Gunakan Chrome (Android ARCore) atau Safari (iOS).');
+            }
+        }
+
+        // AR Controls
+        function arRotateLeft() {
+            if (!isInAR || isPlaced) return;
+            currentRotation -= 45;
+            modelViewer.cameraOrbit = `${currentRotation}deg 75deg 105%`;
+        }
+
+        function arRotateRight() {
+            if (!isInAR || isPlaced) return;
+            currentRotation += 45;
+            modelViewer.cameraOrbit = `${currentRotation}deg 75deg 105%`;
+        }
+
+        function arScaleUp() {
+            if (!isInAR || isPlaced) return;
+            currentARScale += 0.2;
+            modelViewer.scale = `${currentARScale} ${currentARScale} ${currentARScale}`;
+            document.getElementById('arScaleValue').textContent = currentARScale.toFixed(1) + 'x';
+        }
+
+        function arScaleDown() {
+            if (!isInAR || isPlaced) return;
+            currentARScale = Math.max(0.2, currentARScale - 0.2);
+            modelViewer.scale = `${currentARScale} ${currentARScale} ${currentARScale}`;
+            document.getElementById('arScaleValue').textContent = currentARScale.toFixed(1) + 'x';
+        }
+
+        // AR Scale Control
+        function updateARScale(value) {
+            currentARScale = parseFloat(value);
+            document.getElementById('arScaleValue').textContent = value + 'x';
+            if (isInAR && !isPlaced) {
+                modelViewer.scale = `${value} ${value} ${value}`;
+            }
+        }
+
+        // AR Placement
+        function setARPlacement(placement) {
+            arPlacement = placement;
+            modelViewer.setAttribute('ar-placement', placement);
+            
+            // Update button states
+            document.getElementById('placementFloor').classList.remove('active');
+            document.getElementById('placementWall').classList.remove('active');
+            document.getElementById(`placement${placement.charAt(0).toUpperCase() + placement.slice(1)}`).classList.add('active');
+        }
+
+        // Rotation Controls
+        function updateRotation(value) {
+            if (isPlaced) return;
+            currentRotation = parseInt(value);
+            document.getElementById('rotateYValue').textContent = value + '°';
+            modelViewer.cameraOrbit = `${value}deg 75deg 105%`;
+        }
+
+        function rotateModel(degrees) {
+            if (isPlaced) return;
+            currentRotation += degrees;
+            if (currentRotation >= 360) currentRotation -= 360;
+            if (currentRotation < 0) currentRotation += 360;
+            document.getElementById('rotateY').value = currentRotation;
+            document.getElementById('rotateYValue').textContent = currentRotation + '°';
+            modelViewer.cameraOrbit = `${currentRotation}deg 75deg 105%`;
+        }
+
+        function resetRotation() {
+            if (isPlaced) return;
+            currentRotation = 0;
+            document.getElementById('rotateY').value = 0;
+            document.getElementById('rotateYValue').textContent = '0°';
+            modelViewer.cameraOrbit = '0deg 75deg 105%';
+        }
+
+        function toggleAutoRotate() {
+            const btn = document.getElementById('autoRotateBtn');
+            if (autoRotating) {
+                modelViewer.removeAttribute('auto-rotate');
+                btn.textContent = 'Play';
+                autoRotating = false;
+            } else {
+                modelViewer.setAttribute('auto-rotate', '');
+                btn.textContent = 'Pause';
+                autoRotating = true;
+            }
+        }
+
+        // Camera Views
+        function setCameraView(view) {
+            if (isPlaced) return;
+            const views = {
+                front: '0deg 90deg 105%',
+                back: '180deg 90deg 105%',
+                left: '270deg 90deg 105%',
+                right: '90deg 90deg 105%',
+                top: '0deg 0deg 105%',
+                reset: '0deg 75deg 105%'
+            };
+            
+            if (views[view]) {
+                modelViewer.cameraOrbit = views[view];
+                if (view !== 'reset') {
+                    const angle = views[view].split('deg')[0];
+                    currentRotation = parseInt(angle);
+                    document.getElementById('rotateY').value = currentRotation;
+                    document.getElementById('rotateYValue').textContent = currentRotation + '°';
+                }
+            }
+        }
+
+        // Lighting Controls
+        function updateExposure(value) {
+            modelViewer.exposure = value;
+            document.getElementById('exposureValue').textContent = parseFloat(value).toFixed(1);
+        }
+
+        function updateShadow(value) {
+            modelViewer.shadowIntensity = value;
+            document.getElementById('shadowValue').textContent = parseFloat(value).toFixed(1);
+        }
+
+        // Keyboard Shortcuts
+        document.addEventListener('keydown', (e) => {
+            switch(e.key.toLowerCase()) {
+                case 'r':
+                    resetRotation();
+                    setCameraView('reset');
+                    break;
+                case ' ':
+                    e.preventDefault();
+                    toggleAutoRotate();
+                    break;
+                case 'arrowleft':
+                    e.preventDefault();
+                    rotateModel(-15);
+                    break;
+                case 'arrowright':
+                    e.preventDefault();
+                    rotateModel(15);
+                    break;
+                case 'a':
+                    if (e.ctrlKey || e.metaKey) return;
+                    toggleARMode();
+                    break;
+                case 'p':
+                    if (e.ctrlKey || e.metaKey) return;
+                    if (isInAR) arPlace();
+                    break;
+            }
+        });
+
+        // Add animation keyframes
+        const style = document.createElement('style');
+        style.textContent = `
+            @keyframes slideDown {
+                from {
+                    opacity: 0;
+                    transform: translate(-50%, -60%);
+                }
+                to {
+                    opacity: 1;
+                    transform: translate(-50%, -50%);
+                }
+            }
+            
+            @keyframes slideUp {
+                from {
+                    opacity: 1;
+                    transform: translate(-50%, -50%);
+                }
+                to {
+                    opacity: 0;
+                    transform: translate(-50%, -40%);
+                }
+            }
+            
+            .ar-control-btn.active {
+                background: var(--color-accent-emphasis) !important;
+                color: white;
+            }
+        `;
+        document.head.appendChild(style);
+
+        // Initialize
+        setTimeout(() => {
+            setARPlacement('floor');
+            updateARSupport();
+        }, 1000);
+    </script>
+</body>
+</html>
