@@ -47,8 +47,41 @@ export function initTheme({ reduced = false } = {}) {
     paint(t);
   };
 
+  // ink-bleed transition (ink.js) is loaded on the side: if it fails, the simpler reveals below still work
+  let ink = null;
+  let busy = false;
+  if (!reduced) {
+    import("./ink.js")
+      .then((m) => {
+        ink = m;
+        const warm = () => m.inkSupported() && m.warmUpInk();
+        if ("requestIdleCallback" in window) requestIdleCallback(warm, { timeout: 3000 });
+        else setTimeout(warm, 1500);
+        btn?.addEventListener("pointerenter", warm, { once: true });
+        btn?.addEventListener("focus", warm, { once: true });
+      })
+      .catch((err) => console.warn("[xreyzen] ink transition unavailable", err));
+  }
+
   btn?.addEventListener("click", (e) => {
+    if (busy) return; // let the running transition finish
     const next = current() === "light" ? "dark" : "light";
+    const r0 = btn.getBoundingClientRect();
+    const px = e.clientX || r0.left + r0.width / 2;
+    const py = e.clientY || r0.top + r0.height / 2;
+
+    if (!reduced && ink && ink.inkSupported() && ink.warmUpInk()) {
+      busy = true;
+      ink.prepareInkStyle(); // new page starts hidden behind the mask
+      const vt = document.startViewTransition(() => set(next));
+      vt.ready.then(() => ink.runInk({ x: px, y: py })).catch(() => {});
+      vt.finished.catch(() => {}).finally(() => {
+        ink.cleanupInkStyle();
+        busy = false;
+      });
+      return;
+    }
+
     const canReveal = typeof document.startViewTransition === "function" && !reduced;
     if (!canReveal) {
       if (!reduced) {
