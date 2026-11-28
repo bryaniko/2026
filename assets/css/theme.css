@@ -230,7 +230,7 @@ html[data-theme="light"] .fdeco svg {
 html[data-theme="light"] .foot__bar {
   border-top-color: rgba(11, 42, 78, 0.18);
   color: #123458;
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0);
 }
 html[data-theme="light"] .foot__totop {
   color: #0b2a4e;

@@ -153,6 +153,11 @@ const REST_TILT = -0.26; // rad (≈15°), negative = top leans back
 // hover: floats up and stands upright
 const HOVER_RISE = 0.20;
 const HOVER_FWD = 0.14;
+// hover wobble: the floating case tilts toward the cursor (sprung, so it overshoots a little)
+const WOBBLE_X = 0.38; // rad, max left/right turn
+const WOBBLE_Y = 0.28; // rad, max up/down tilt
+const WOBBLE_STIFF = 140; // spring stiffness
+const WOBBLE_DAMP = 9; // damping (smaller = wobbles longer)
 // intro (seconds): pop up top-left → fall onto the shelf → tip back
 const INTRO = { stagger: 0.3, pop: 0.5, hold: 0.1, fall: 0.42, bounce: 0.2, tilt: 0.5, settle: 0.3 };
 const SPAWN = { x: 0, y: 0.5, z: 0 }; // where a case appears, relative to its slot (up and to the left)
@@ -360,6 +365,7 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
     it.a = { hover: 0, lift: 0, cover: 0, disc: 0 };
     it.sp = { y: 0, vy: 0, u: 0, vu: 0, off: 0 }; // hover springs: y = floating height, u = how upright (0 = leaning back, 1 = upright)
     it.ip = { vis: false, s: 0, dx: 0, dy: 0, dz: 0, ry: 0, tilt: 0, done: false }; // intro pose
+    it.tilt = { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0 }; // hover wobble: x/y = spring position, tx/ty = target from the cursor (-1 … 1)
     it.base = new THREE.Vector3();
     it.row = 0;
     it.col = 0;
@@ -628,7 +634,7 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
   /* ---- pointer (events are on the DOM viewport; the canvas is behind the page and ignores the mouse) ---- */
   const ray = new THREE.Raycaster();
   const ndc = new THREE.Vector2();
-  let ptrIn = false; // is the pointer over the ledge (used by the selected disc, which follows it)
+  const hoverPt = new THREE.Vector3(); // world-space point where the cursor ray last hit a case's hit box
   function setNdc(e) {
     const r = stageBox.getBoundingClientRect(); // the camera renders into the stage box, so map the pointer there
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -638,16 +644,23 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
     ray.setFromCamera(ndc, camera);
     // cases that are still playing their intro cannot be touched
     const hit = ray.intersectObjects(items.filter((it) => it.ip.done).map((it) => it.hit), false)[0];
+    if (hit) hoverPt.copy(hit.point);
     return hit ? hit.object.userData.index : -1;
   }
   viewport.addEventListener("pointermove", (e) => {
     setNdc(e);
-    ptrIn = true;
     stage.wake();
     if (state !== "idle" || e.pointerType !== "mouse") return;
     syncCamera(); // the ray must use the camera exactly as last drawn
     const h = pick();
     if (h !== hoverIdx) hoverIdx = h;
+    if (h >= 0) {
+      // where is the cursor relative to the centre of the (floating) case? → wobble target, -1 … 1
+      const it = items[h];
+      const cy = it.group.position.y + 0.5; // the group pivot is at the bottom of the case
+      it.tilt.tx = clampTo((hoverPt.x - it.base.x) / 0.5, -1, 1);
+      it.tilt.ty = clampTo((hoverPt.y - cy) / 0.5, -1, 1);
+    }
     root.classList.toggle("is-hover", h >= 0);
     if (h >= 0) {
       tip.textContent = projects[h].title;
@@ -657,7 +670,6 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
     } else tip.hidden = true;
   });
   viewport.addEventListener("pointerleave", () => {
-    ptrIn = false;
     if (state === "idle") {
       hoverIdx = focusIdx;
       tip.hidden = true;
@@ -724,8 +736,6 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
   /* ---- per-frame ---- */
   let clock = 0; // seconds, drives the floating bob
   let introClock = -1; // < 0 until the ledge scrolls into view, then counts up
-  const follow = { x: 0, y: 0 };
-  const tmpP = new THREE.Vector3();
   const SUB = 1 / 120;
 
   // intro of one case, t = seconds since its own start (negative = not yet)
@@ -859,29 +869,27 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
     });
     spinBoost *= Math.exp(-dt * 1.6);
 
-    // the selected disc looks at / follows the cursor
-    const kf = 1 - Math.exp(-dt * 7);
-    if (current >= 0) {
-      const it = items[current];
-      let fx = 0;
-      let fy = 0;
-      if (state === "open" && ptrIn && !reduced) {
-        tmpP.setFromMatrixPosition(it.body.matrixWorld).project(camera);
-        fx = clampTo((ndc.x - tmpP.x) * 0.7, -0.5, 0.5);
-        fy = clampTo((ndc.y - tmpP.y) * 0.6, -0.4, 0.4);
-      }
-      follow.x += (fx - follow.x) * kf;
-      follow.y += (fy - follow.y) * kf;
-    } else {
-      follow.x = follow.y = 0;
-    }
+    // hover wobble: the case tilts toward the cursor (damped spring → a little overshoot, then it settles).
+    // Once a case is selected/opened there is no cursor-following any more: the disc only spins.
+    const dtc = Math.min(dt, 1 / 30);
     items.forEach((it, i) => {
-      if (i === current) {
-        const w = it.a.lift;
-        it.body.rotation.set(-follow.y * w, follow.x * w, 0);
-        it.disc.position.x += follow.x * 0.22 * it.a.disc;
-        it.disc.position.y += follow.y * 0.16 * it.a.disc;
-      } else it.body.rotation.set(0, 0, 0);
+      const t = it.tilt;
+      const on = state === "idle" && hoverIdx === i && it.ip.done && i !== current;
+      if (!on) t.tx = t.ty = 0;
+      if (reduced) {
+        t.x = t.y = t.vx = t.vy = 0;
+      } else {
+        t.vx += (t.tx - t.x) * WOBBLE_STIFF * dtc;
+        t.vy += (t.ty - t.y) * WOBBLE_STIFF * dtc;
+        const d = Math.exp(-WOBBLE_DAMP * dtc);
+        t.vx *= d;
+        t.vy *= d;
+        t.x += t.vx * dtc;
+        t.y += t.vy * dtc;
+      }
+      const w = i === current ? 0 : 1 - it.a.lift;
+      // cursor on the right → the front turns right; cursor above → the front tilts up
+      it.body.rotation.set(-t.y * WOBBLE_Y * w, t.x * WOBBLE_X * w, 0);
     });
 
     // dim every case except the open one

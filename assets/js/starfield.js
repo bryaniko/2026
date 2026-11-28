@@ -1,7 +1,9 @@
 // Sparse WebGL starfield (three.js Points + custom shader) with a rare shooting star.
 // It is a full-screen layer of the shared canvas (stage.js); in day mode it fades out and stops drawing.
+// It also starts the background layers of backdrop.js (galaxy by night, aurora sky by day).
 import * as THREE from "three";
 import { getStage } from "./stage.js";
+import { initBackdrop } from "./backdrop.js";
 
 const VERT = /* glsl */ `
   attribute float aSize;
@@ -38,6 +40,14 @@ export function initStarfield(canvas, { reduced = false } = {}) {
 
   const stage = getStage(canvas);
   if (!stage) return null;
+
+  // the page background: deep cosmos (night) / celestial sky with aurora + crystals (day); stars are drawn on top of it
+  let backdrop = null;
+  try {
+    backdrop = initBackdrop(stage, { reduced });
+  } catch (err) {
+    console.warn("[xreyzen] backdrop unavailable", err);
+  }
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
@@ -203,6 +213,7 @@ export function initStarfield(canvas, { reduced = false } = {}) {
   return {
     dispose() {
       stage.removeLayer(layer);
+      backdrop?.dispose();
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("scroll", onScroll);
       geo.dispose();
