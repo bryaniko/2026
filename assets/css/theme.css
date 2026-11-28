@@ -1,7 +1,7 @@
 /* theme.css — day / night mode.
    Load LAST (after navbar.css):  <link rel="stylesheet" href="assets/css/theme.css">
    Night = the original look (nothing changes). Day = html[data-theme="light"].
-   The hero terminal and the 3D picture-ledge stay dark in day mode on purpose (like a code editor / a dark room). */
+   The hero terminal stays dark in day mode on purpose (like a code editor). The picture ledge is drawn on the shared page canvas and follows the theme. */
 
 html {
   color-scheme: dark;
@@ -39,16 +39,10 @@ html.theme-fade *::after {
   transition: background-color 0.35s, color 0.35s, border-color 0.35s, box-shadow 0.35s !important;
 }
 
-/* stars only make sense at night */
-#starfield {
-  transition: opacity 0.6s;
-}
-html[data-theme="light"] #starfield {
-  opacity: 0;
-}
+/* stars only make sense at night: starfield.js fades its own layer out (the canvas itself is shared with the ledge) */
 
 /* ================= dark "islands" that stay dark by day ================= */
-html[data-theme="light"] :is(.term, .ledge, .lpanel) {
+html[data-theme="light"] :is(.term) {
   color-scheme: dark;
   --bg: #0d1117;
   --bg-deep: #010409;
@@ -246,4 +240,41 @@ html[data-theme="light"] .foot__totop span {
 }
 html[data-theme="light"] .foot .sig {
   color: #123458;
+}
+
+/* ================= picture ledge on the shared canvas ================= */
+/* The 3D is drawn by the fixed page canvas behind everything, inside the box of .ledge__viewport.
+   So the ledge itself is now just a transparent, frameless box: the page (and its theme) shows through. */
+.ledge {
+  isolation: auto;
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.ledge__viewport {
+  touch-action: pan-y;
+}
+/* the 3D draws into this box: full screen width, and a little taller than the ledge, so nothing is cut at a frame */
+.ledge__stage {
+  position: absolute;
+  inset: -70px calc(50% - 50vw);
+  z-index: 0;
+  pointer-events: none;
+}
+html {
+  overflow-x: clip; /* the full-width stage box must never create a horizontal scrollbar */
+}
+.ledge.is-hover .ledge__viewport {
+  cursor: pointer;
+}
+html[data-theme="light"] .ledge__tip {
+  background: rgba(255, 255, 255, 0.96);
+}
+html[data-theme="light"] .lpanel {
+  box-shadow: 0 20px 60px rgba(31, 35, 40, 0.18);
+}
+html[data-theme="light"] .lpanel__close {
+  background: rgba(255, 255, 255, 0.92);
 }

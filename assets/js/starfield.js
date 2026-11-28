@@ -1,5 +1,7 @@
 // Sparse WebGL starfield (three.js Points + custom shader) with a rare shooting star.
+// It is a full-screen layer of the shared canvas (stage.js); in day mode it fades out and stops drawing.
 import * as THREE from "three";
+import { getStage } from "./stage.js";
 
 const VERT = /* glsl */ `
   attribute float aSize;
@@ -34,14 +36,8 @@ const FRAG = /* glsl */ `
 export function initStarfield(canvas, { reduced = false } = {}) {
   if (!canvas) return null;
 
-  let renderer;
-  try {
-    renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: "low-power" });
-  } catch {
-    canvas.remove();
-    return null;
-  }
-  renderer.setClearColor(0x000000, 0);
+  const stage = getStage(canvas);
+  if (!stage) return null;
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(60, 1, 0.1, 200);
@@ -133,115 +129,86 @@ export function initStarfield(canvas, { reduced = false } = {}) {
     ss.visible = true;
   }
 
-  // ---- sizing, pointer, scroll ----
-  function resize() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    const pr = Math.min(window.devicePixelRatio || 1, 1.5);
-    renderer.setPixelRatio(pr);
-    renderer.setSize(w, h, false);
-    mat.uniforms.uPixelRatio.value = pr;
-    camera.aspect = w / h;
-    camera.updateProjectionMatrix();
-    if (reduced) renderOnce();
-  }
-
+  // ---- pointer, scroll, day/night ----
   let targetX = 0;
   let targetY = 0;
   let px = 0;
   let py = 0;
   let scrollTarget = 0;
   let scrollSmooth = 0;
+  const BASE_OPACITY = 0.75;
+  let fade = document.documentElement.dataset.theme === "light" ? 0 : 1; // 1 = night (stars), 0 = day
+  let fadeTarget = fade;
 
-  function renderOnce() {
-    renderer.render(scene, camera);
-  }
-
-  window.addEventListener("resize", resize, { passive: true });
-  resize();
-
-  if (reduced) {
-    // one calm, static frame
-    mat.uniforms.uTime.value = 1.2;
-    renderOnce();
-    return { dispose() {} };
-  }
-
-  window.addEventListener(
-    "pointermove",
-    (e) => {
-      targetX = e.clientX / window.innerWidth - 0.5;
-      targetY = e.clientY / window.innerHeight - 0.5;
+  const layer = {
+    order: 0,
+    el: null,
+    active: () => fade > 0.004 || fadeTarget > 0,
+    animated: () => !reduced && (fade > 0.004 || fadeTarget > fade),
+    setTheme(t) {
+      fadeTarget = t === "light" ? 0 : 1;
+      if (reduced) fade = fadeTarget;
     },
-    { passive: true }
-  );
-  window.addEventListener(
-    "scroll",
-    () => {
-      scrollTarget = window.scrollY * 0.006;
-    },
-    { passive: true }
-  );
+    update(dt) {
+      if (!reduced) {
+        mat.uniforms.uTime.value += dt;
+        px += (targetX - px) * 0.04;
+        py += (targetY - py) * 0.04;
+        scrollSmooth += (scrollTarget - scrollSmooth) * 0.08;
+        group.rotation.y = -px * 0.06;
+        group.rotation.x = -py * 0.04;
+        group.position.y = scrollSmooth;
 
-  let running = true;
-  let raf = 0;
-  let last = performance.now();
-
-  function frame(now) {
-    if (!running) return;
-    raf = requestAnimationFrame(frame);
-    const dt = Math.min((now - last) / 1000, 0.1);
-    last = now;
-    mat.uniforms.uTime.value += dt;
-
-    px += (targetX - px) * 0.04;
-    py += (targetY - py) * 0.04;
-    scrollSmooth += (scrollTarget - scrollSmooth) * 0.08;
-    group.rotation.y = -px * 0.06;
-    group.rotation.x = -py * 0.04;
-    group.position.y = scrollSmooth;
-
-    if (ssLife > 0) {
-      ssAge += dt;
-      ss.position.addScaledVector(ssVel, dt);
-      ssMat.opacity = Math.sin(Math.min(ssAge / ssLife, 1) * Math.PI) * 0.8;
-      if (ssAge >= ssLife) {
-        ssLife = 0;
-        ss.visible = false;
-        nextShoot = 8 + Math.random() * 9;
+        if (ssLife > 0) {
+          ssAge += dt;
+          ss.position.addScaledVector(ssVel, dt);
+          ssMat.opacity = Math.sin(Math.min(ssAge / ssLife, 1) * Math.PI) * 0.8 * fade;
+          if (ssAge >= ssLife) {
+            ssLife = 0;
+            ss.visible = false;
+            nextShoot = 8 + Math.random() * 9;
+          }
+        } else if (fade > 0.5) {
+          nextShoot -= dt;
+          if (nextShoot <= 0) spawnShootingStar();
+        }
       }
-    } else {
-      nextShoot -= dt;
-      if (nextShoot <= 0) spawnShootingStar();
-    }
+      fade += (fadeTarget - fade) * (1 - Math.exp(-dt * 5));
+      if (Math.abs(fadeTarget - fade) < 0.004) fade = fadeTarget;
+      mat.uniforms.uOpacity.value = BASE_OPACITY * fade;
+    },
+    render(renderer, _rect, size) {
+      camera.aspect = size.width / size.height;
+      camera.updateProjectionMatrix();
+      mat.uniforms.uPixelRatio.value = renderer.getPixelRatio();
+      renderer.render(scene, camera);
+    },
+  };
+  if (reduced) mat.uniforms.uTime.value = 1.2; // one calm, static frame
+  mat.uniforms.uOpacity.value = BASE_OPACITY * fade;
 
-    renderer.render(scene, camera);
+  const onMove = (e) => {
+    targetX = e.clientX / window.innerWidth - 0.5;
+    targetY = e.clientY / window.innerHeight - 0.5;
+  };
+  const onScroll = () => {
+    scrollTarget = window.scrollY * 0.006;
+  };
+  if (!reduced) {
+    window.addEventListener("pointermove", onMove, { passive: true });
+    window.addEventListener("scroll", onScroll, { passive: true });
   }
-
-  function onVisibility() {
-    if (document.hidden) {
-      running = false;
-      cancelAnimationFrame(raf);
-    } else if (!running) {
-      running = true;
-      last = performance.now();
-      raf = requestAnimationFrame(frame);
-    }
-  }
-  document.addEventListener("visibilitychange", onVisibility);
-  raf = requestAnimationFrame(frame);
+  stage.addLayer(layer);
 
   return {
     dispose() {
-      running = false;
-      cancelAnimationFrame(raf);
-      window.removeEventListener("resize", resize);
-      document.removeEventListener("visibilitychange", onVisibility);
+      stage.removeLayer(layer);
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("scroll", onScroll);
       geo.dispose();
       mat.dispose();
       ssGeo.dispose();
       ssMat.dispose();
-      renderer.dispose();
     },
   };
 }
