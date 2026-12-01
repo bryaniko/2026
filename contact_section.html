@@ -1,0 +1,95 @@
+    <section class="section" id="contact" aria-labelledby="contact-title">
+      <div class="container">
+        <div class="contact" id="contact-card" data-reveal>
+          <!-- floating decoration (purely visual; contact.js makes it sway and move away from the cursor) -->
+          <div class="cfx" aria-hidden="true">
+            <span class="fl fl--cube" data-depth="1.1"><span class="fl__in"><span class="cube"><i></i><i></i><i></i><i></i><i></i><i></i></span></span></span>
+            <span class="fl fl--plane" data-depth="1.6"><span class="fl__in">
+              <svg viewBox="0 0 120 80" class="plane"><path class="plane__trail" d="M2 74C26 70 40 40 66 36" /><path class="plane__body" d="M62 30 112 8 90 62 76 44 62 30Z M76 44 112 8"/></svg></span></span>
+            <span class="fl fl--bubble" data-depth="1.3"><span class="fl__in"><span class="bubble"><i></i><i></i><i></i></span></span></span>
+            <span class="fl fl--code" data-depth="0.9"><span class="fl__in"><span class="chipfl">&lt;/&gt;</span></span></span>
+            <span class="fl fl--orb" data-depth="1.9"><span class="fl__in"><span class="orb"></span></span></span>
+            <span class="fl fl--ring" data-depth="0.7"><span class="fl__in"><span class="ringfl"><b></b></span></span></span>
+            <span class="fl fl--mail" data-depth="1.4"><span class="fl__in">
+              <svg viewBox="0 0 64 48" class="mailfl"><rect x="2" y="2" width="60" height="44" rx="9"/><path d="m5 9 27 20L59 9"/></svg></span></span>
+            <span class="fl fl--spark fl--s1" data-depth="2.2"><span class="fl__in"><svg viewBox="0 0 24 24"><path d="M12 1c.7 6.3 4.7 10.3 11 11-6.3.7-10.3 4.7-11 11-.7-6.3-4.7-10.3-11-11 6.3-.7 10.3-4.7 11-11z"/></svg></span></span>
+            <span class="fl fl--spark fl--s2" data-depth="1.7"><span class="fl__in"><svg viewBox="0 0 24 24"><path d="M12 1c.7 6.3 4.7 10.3 11 11-6.3.7-10.3 4.7-11 11-.7-6.3-4.7-10.3-11-11 6.3-.7 10.3-4.7 11-11z"/></svg></span></span>
+            <span class="fl fl--spark fl--s3" data-depth="2.6"><span class="fl__in"><svg viewBox="0 0 24 24"><path d="M12 1c.7 6.3 4.7 10.3 11 11-6.3.7-10.3 4.7-11 11-.7-6.3-4.7-10.3-11-11 6.3-.7 10.3-4.7 11-11z"/></svg></span></span>
+          </div>
+
+          <div class="contact__grid">
+            <div class="contact__intro">
+              <p class="eyebrow">Contact · Book a service</p>
+              <h2 class="section__title contact__title" id="contact-title" data-ctitle>Have an idea worth building?</h2>
+              <p class="contact__text">Tell me what you need — a website, a landing page or something with a bit of 3D — and I'll get back to you.</p>
+              <p class="contact__roll" aria-hidden="true">I can help with
+                <span class="roll"><span class="roll__item">websites</span><span class="roll__item">landing pages</span><span class="roll__item">company profiles</span><span class="roll__item">3D &amp; WebGL web</span></span>
+              </p>
+              <p class="contact__status" id="contact-status"><i></i><span>Open for new projects</span></p>
+
+              <ul class="channels" aria-label="Other ways to reach me">
+                <li><a class="chan" id="email-link" href="#contact" hidden data-magnetic><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m3.5 7 8.5 6 8.5-6"/></svg><span>Email</span></a></li>
+                <li><a class="chan" id="wa-link" href="#contact" target="_blank" rel="noopener" hidden data-magnetic><svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.6 7.4L3 20.5l1.7-5A8.5 8.5 0 1 1 21 11.5z"/></svg><span>WhatsApp</span></a></li>
+                <li><a class="chan" id="github-link" href="https://github.com/bryaniko" target="_blank" rel="noopener" data-magnetic><svg viewBox="0 0 24 24"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg><span>GitHub</span></a></li>
+                <li><a class="chan" id="in-link" href="#contact" target="_blank" rel="noopener" hidden data-magnetic><svg viewBox="0 0 24 24"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg><span>LinkedIn</span></a></li>
+                <li><a class="chan" id="cv-link" href="#contact" download hidden data-magnetic><svg viewBox="0 0 24 24"><path d="M12 3v12m0 0 4-4m-4 4-4-4M4 21h16"/></svg><span>Download CV</span></a></li>
+              </ul>
+            </div>
+
+            <form class="booking" id="booking" novalidate autocomplete="on">
+              <div class="booking__head">
+                <h3>Book a service</h3>
+                <p>Fill this in and send it with one click.</p>
+              </div>
+
+              <div class="field">
+                <label for="b-name">Your name</label>
+                <input id="b-name" name="name" type="text" autocomplete="name" required maxlength="80" placeholder="e.g. Rina Putri" />
+                <small class="err" data-err="name"></small>
+              </div>
+              <div class="field">
+                <label for="b-reply">Email or WhatsApp number</label>
+                <input id="b-reply" name="reply" type="text" autocomplete="email" required maxlength="120" placeholder="so I know where to answer" />
+                <small class="err" data-err="reply"></small>
+              </div>
+
+              <fieldset class="field field--chips">
+                <legend>What do you need?</legend>
+                <div class="chips">
+                  <label class="pick"><input type="radio" name="service" value="Website" checked /><span>Website</span></label>
+                  <label class="pick"><input type="radio" name="service" value="Landing page" /><span>Landing page</span></label>
+                  <label class="pick"><input type="radio" name="service" value="Company profile" /><span>Company profile</span></label>
+                  <label class="pick"><input type="radio" name="service" value="3D / WebGL experience" /><span>3D / WebGL</span></label>
+                  <label class="pick"><input type="radio" name="service" value="Something else" /><span>Other</span></label>
+                </div>
+              </fieldset>
+
+              <div class="field__row">
+                <div class="field">
+                  <label for="b-when">Timeline</label>
+                  <select id="b-when" name="when">
+                    <option>As soon as possible</option>
+                    <option selected>In 1–2 weeks</option>
+                    <option>Within a month</option>
+                    <option>Flexible</option>
+                  </select>
+                </div>
+                <div class="field">
+                  <label for="b-budget">Budget <em>(optional)</em></label>
+                  <input id="b-budget" name="budget" type="text" maxlength="60" placeholder="a rough idea" />
+                </div>
+              </div>
+
+              <div class="field">
+                <label for="b-msg">Tell me about it</label>
+                <textarea id="b-msg" name="msg" rows="4" required maxlength="800" placeholder="What are you building, who is it for, anything I should know?"></textarea>
+                <div class="field__foot"><small class="err" data-err="msg"></small><small class="count" id="b-count">0 / 800</small></div>
+              </div>
+
+              <div class="booking__send" id="booking-send"></div>
+              <p class="booking__note" id="booking-note" role="status" aria-live="polite"></p>
+            </form>
+          </div>
+        </div>
+      </div>
+    </section>

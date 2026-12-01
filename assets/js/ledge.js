@@ -162,7 +162,7 @@ const WOBBLE_DAMP = 9; // damping (smaller = wobbles longer)
 const INTRO = { stagger: 0.3, pop: 0.5, hold: 0.1, fall: 0.42, bounce: 0.2, tilt: 0.5, settle: 0.3 };
 const SPAWN = { x: 0, y: 0.5, z: 0 }; // where a case appears, relative to its slot (up and to the left)
 
-export function initLedge({ projects, imageCandidates, reduced = false }) {
+export function initLedge({ projects, imageCandidates, reduced = false, perPage = 6 }) {
   const root = $("#ledge");
   if (!root) return null;
   const viewport = $("#ledge-viewport", root);
@@ -176,6 +176,11 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
   stageBox.setAttribute("aria-hidden", "true");
   root.prepend(stageBox);
   const n = projects.length;
+  const PER = Math.max(1, perPage); // cases per page (the ledge always shows this many slots)
+  const S = Math.min(n, PER); // number of case slots
+  const pageCount = Math.max(1, Math.ceil(n / PER));
+  let page = 0;
+  const slotOf = (g) => (g >= page * PER && g < page * PER + S ? g - page * PER : -1);
   const K = reduced ? 0.02 : 1; // time scale (reduced motion ≈ instant)
   const ms = (v) => Math.max(1, v * K);
 
@@ -285,7 +290,8 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
   }
 
   /* ---- items ---- */
-  const items = projects.map((p, i) => {
+  const items = Array.from({ length: S }, (_, i) => {
+    const p = projects[i];
     const coverCanvas = document.createElement("canvas");
     const discCanvas = document.createElement("canvas");
     coverCanvas.width = coverCanvas.height = discCanvas.width = discCanvas.height = SIZE;
@@ -295,10 +301,10 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
       t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = maxAniso;
     });
-    const it = { p, i, img: null, coverCanvas, discCanvas, coverTex, discTex };
+    const it = { p, i, img: null, active: true, coverCanvas, discCanvas, coverTex, discTex };
     it.redraw = () => {
-      drawCase(coverCanvas, p, i, it.img);
-      drawDisc(discCanvas, p, i, it.img);
+      drawCase(coverCanvas, it.p, it.i, it.img);
+      drawDisc(discCanvas, it.p, it.i, it.img);
       coverTex.needsUpdate = discTex.needsUpdate = true;
       stage.wake();
     };
@@ -374,14 +380,37 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
 
   // artwork: wait for fonts, then try the project screenshot
   document.fonts?.ready?.then(() => items.forEach((it) => it.redraw()));
-  items.forEach((it) =>
-    loadImage(imageCandidates(it.p)).then((img) => {
-      if (img) {
-        it.img = img;
-        it.redraw();
+  const imgCache = new Map(); // global project index → image (or null when there is none)
+  function ensureImage(g) {
+    if (imgCache.has(g)) return;
+    imgCache.set(g, null);
+    loadImage(imageCandidates(projects[g])).then((img) => {
+      if (!img) return;
+      imgCache.set(g, img);
+      const s = slotOf(g);
+      if (s >= 0) {
+        items[s].img = img;
+        items[s].redraw();
       }
-    })
-  );
+    });
+  }
+  // fill the case slots with the projects of one page
+  function assignPage(pg) {
+    page = pg;
+    items.forEach((it, s) => {
+      const g = pg * PER + s;
+      it.active = g < n;
+      if (!it.active) return;
+      it.p = projects[g];
+      it.i = g;
+      it.img = imgCache.get(g) || null;
+      it.redraw();
+      ensureImage(g);
+    });
+    pagerUpdate?.();
+  }
+  let pagerUpdate = null;
+  items.forEach((it) => ensureImage(it.i));
 
   /* ---- layout ---- */
   const CASE = 1, GAP = 0.62, ROW_H = 1.75, PAD = 0.75, SHELF_Z = 0.26;
@@ -394,7 +423,7 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
       scene.remove(m);
       m.geometry.dispose();
     });
-    const rows = Math.ceil(n / cols);
+    const rows = Math.ceil(S / cols);
     const narrow = cols === 2;
     const gap = narrow ? 0.42 : GAP;
     const pad = narrow ? 0.35 : PAD;
@@ -613,7 +642,7 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
         current = -1;
         setState("idle");
         if (needLayout) applyIdleLayout();
-        if (!fast) itemBtns[idx]?.focus({ preventScroll: true });
+        if (!fast) itemBtns[items[idx].i]?.focus({ preventScroll: true });
         resolve();
       });
       tl.add(it.a, { disc: 0, duration: ms(800 * k), ease: "inOutCubic" }, 0)
@@ -624,11 +653,121 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
     });
   }
 
+  /* ---- pages ---- */
+  const allReady = () => items.every((it) => !it.active || it.ip.done);
+  async function changePage(target, { animate = true } = {}) {
+    if (state !== "idle" || pageBusy || target === page || target < 0 || target >= pageCount) return;
+    pageBusy = true;
+    setState("busy");
+    hoverIdx = -1;
+    tip.hidden = true;
+    root.classList.remove("is-hover");
+    const resetSprings = () => items.forEach((it) => { Object.assign(it.sp, { y: 0, vy: 0, u: 0, vu: 0, off: 1 }); Object.assign(it.tilt, { x: 0, y: 0, vx: 0, vy: 0, tx: 0, ty: 0 }); });
+    if (!animate || reduced || !visible) {
+      // no animation (reduced motion, off screen, or stepping from the panel): swap and show the cases at rest
+      resetSprings();
+      assignPage(target);
+      items.forEach((it) => Object.assign(it.ip, { done: it.active, vis: it.active, s: 1, dx: 0, dy: 0, dz: 0, ry: 0, tilt: 1 }));
+      outClock = -1;
+      pageBusy = false;
+      setState("idle");
+      stage.wake();
+      return;
+    }
+    // 1) the cases of the current page leave: the intro played backwards (new cases would then load below)
+    await new Promise((res) => {
+      outResolve = res;
+      outClock = 0;
+      stage.wake();
+    });
+    // 2) swap the projects, then the new cases play the same opening animation as the first time
+    resetSprings();
+    assignPage(target);
+    items.forEach((it) => Object.assign(it.ip, { done: false, vis: false, s: 0 }));
+    introClock = 0;
+    inSpeed = IN_SPEED;
+    outClock = -1;
+    await new Promise((res) => {
+      inResolve = res;
+      stage.wake();
+    });
+    inSpeed = 1;
+    pageBusy = false;
+    setState("idle");
+  }
+
+  /* ---- pager (arrows) — only when there is more than one page ---- */
+  if (pageCount > 1) {
+    if (!document.getElementById("ledge-pager-css")) {
+      const st = document.createElement("style");
+      st.id = "ledge-pager-css";
+      st.textContent = `
+.ledge__pager{position:absolute;inset:0;z-index:3;pointer-events:none}
+.ledge__arrow{pointer-events:auto;position:absolute;top:50%;width:54px;height:54px;margin-top:-27px;display:grid;place-items:center;padding:0;border-radius:50%;
+  border:1px solid var(--border);color:var(--text);cursor:pointer;
+  background:color-mix(in srgb,var(--surface) 72%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);
+  box-shadow:0 10px 30px -12px rgba(0,0,0,.5);transition:transform .25s,border-color .25s,background .25s,opacity .3s}
+.ledge__arrow--prev{left:6px}.ledge__arrow--next{right:6px}
+.ledge__arrow:hover{transform:scale(1.08);border-color:var(--primary);background:color-mix(in srgb,var(--surface) 90%,transparent)}
+.ledge__arrow:active{transform:scale(.95)}
+.ledge__arrow:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+.ledge__arrow svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.ledge__count{position:absolute;left:0;right:0;bottom:10px;text-align:center;font:500 12px/1 var(--font-mono,"JetBrains Mono",ui-monospace,monospace);letter-spacing:.22em;color:var(--muted);transition:opacity .3s}
+.ledge:not([data-state="idle"]) .ledge__pager,.ledge:not(.is-ready) .ledge__pager{opacity:0}
+.ledge:not([data-state="idle"]) .ledge__arrow,.ledge:not(.is-ready) .ledge__arrow{pointer-events:none}
+.ledge__pager{transition:opacity .35s}
+@media (max-width:720px){
+  .ledge.has-pager{margin-bottom:84px}
+  .ledge__arrow{top:auto;bottom:-78px;margin:0;width:48px;height:48px}
+  .ledge__arrow--prev{left:calc(50% - 92px)}.ledge__arrow--next{right:auto;left:calc(50% + 44px)}
+  .ledge__count{bottom:-52px}
+}
+@media (prefers-reduced-motion:reduce){.ledge__arrow,.ledge__pager{transition:none}}
+`;
+      document.head.append(st);
+    }
+    root.classList.add("has-pager");
+    const mk = (dir) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = `ledge__arrow ledge__arrow--${dir < 0 ? "prev" : "next"}`;
+      b.setAttribute("aria-label", dir < 0 ? "Previous projects" : "Next projects");
+      b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${dir < 0 ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"}"/></svg>`;
+      b.addEventListener("click", () => {
+        if (state !== "idle" || pageBusy || !allReady()) return;
+        changePage((page + dir + pageCount) % pageCount);
+      });
+      return b;
+    };
+    const count = document.createElement("div");
+    count.className = "ledge__count";
+    count.setAttribute("aria-live", "polite");
+    const pager = document.createElement("div");
+    pager.className = "ledge__pager";
+    pager.append(mk(-1), count, mk(1));
+    root.append(pager);
+    const pad = (v) => String(v).padStart(2, "0");
+    pagerUpdate = () => {
+      count.textContent = `${pad(page + 1)} / ${pad(pageCount)}`;
+    };
+    pagerUpdate();
+  }
+
+  // previous / next project from the open panel: goes across pages too (the page just swaps while the stage is dimmed)
   async function step(dir) {
     if (state !== "open") return;
-    const next = (current + dir + n) % n;
+    const g = (items[current].i + dir + n) % n;
     await close(true);
-    open(next);
+    await openProject(g, { instant: true });
+  }
+
+  // open a project by its global index, switching the page first when it lives on another one
+  async function openProject(g, { instant = true } = {}) {
+    if (state !== "idle") return;
+    const pg = Math.floor(g / PER);
+    if (pg !== page) await changePage(pg, { animate: !instant });
+    const s = slotOf(g);
+    if (s >= 0) open(s);
   }
 
   /* ---- pointer (events are on the DOM viewport; the canvas is behind the page and ignores the mouse) ---- */
@@ -663,7 +802,7 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
     }
     root.classList.toggle("is-hover", h >= 0);
     if (h >= 0) {
-      tip.textContent = projects[h].title;
+      tip.textContent = items[h].p.title;
       tip.hidden = false;
       const rr = root.getBoundingClientRect();
       tip.style.transform = `translate(${e.clientX - rr.left + 16}px, ${e.clientY - rr.top + 16}px)`;
@@ -671,7 +810,7 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
   });
   viewport.addEventListener("pointerleave", () => {
     if (state === "idle") {
-      hoverIdx = focusIdx;
+      hoverIdx = slotOf(focusIdx);
       tip.hidden = true;
       root.classList.remove("is-hover");
     }
@@ -692,15 +831,17 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
   });
   itemBtns.forEach((b) => {
     const i = Number(b.dataset.i);
-    b.addEventListener("click", () => open(i));
+    b.addEventListener("click", () => openProject(i));
     b.addEventListener("focus", () => {
       focusIdx = i;
-      if (state === "idle" && b.matches(":focus-visible")) hoverIdx = i; // keyboard focus floats the case like a hover; a mouse-initiated focus does not
+      const sl = slotOf(i);
+      if (state === "idle" && sl >= 0 && b.matches(":focus-visible")) hoverIdx = sl; // keyboard focus floats the case like a hover; a mouse-initiated focus does not
       stage.wake();
     });
     b.addEventListener("blur", () => {
       if (focusIdx === i) focusIdx = -1;
-      if (state === "idle" && hoverIdx === i) hoverIdx = -1;
+      const sl = slotOf(i);
+      if (state === "idle" && sl >= 0 && hoverIdx === sl) hoverIdx = -1;
       stage.wake();
     });
   });
@@ -735,7 +876,17 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
 
   /* ---- per-frame ---- */
   let clock = 0; // seconds, drives the floating bob
+  let lastReady = null;
   let introClock = -1; // < 0 until the ledge scrolls into view, then counts up
+  // page change: the cases of the old page play the intro BACKWARDS (outro), then the new page plays the intro
+  let outClock = -1;
+  let inSpeed = 1;
+  let outResolve = null;
+  let inResolve = null;
+  let pageBusy = false;
+  const OUT_SPEED = 2.2;
+  const IN_SPEED = 1.7;
+  const introTotal = (count) => (Math.max(1, count) - 1) * INTRO.stagger + INTRO.pop + INTRO.hold + INTRO.fall + INTRO.bounce + INTRO.tilt + INTRO.settle;
   const SUB = 1 / 120;
 
   // intro of one case, t = seconds since its own start (negative = not yet)
@@ -805,22 +956,35 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
   function applyItems(dt) {
     const k = 1 - Math.exp(-dt * 10);
     clock += dt;
+    const activeCount = items.reduce((c, it) => c + (it.active ? 1 : 0), 0);
+    const TOTAL = introTotal(activeCount);
     if (reduced) {
       items.forEach((it) => {
-        it.ip.done = true;
-        it.ip.vis = true;
+        it.ip.done = it.active;
+        it.ip.vis = it.active;
         it.ip.s = 1;
         it.ip.dx = it.ip.dy = it.ip.dz = it.ip.ry = 0;
         it.ip.tilt = 1;
       });
+    } else if (outClock >= 0) {
+      outClock += dt * OUT_SPEED;
     } else if (introClock >= 0) {
-      introClock += dt;
+      introClock += dt * inSpeed;
     }
 
     items.forEach((it, i) => {
       const a = it.a;
       const o = it.ip;
-      if (!reduced && !o.done) introPose(it, introClock < 0 ? -1 : introClock - i * INTRO.stagger);
+      if (!it.active) {
+        it.group.visible = false;
+        o.done = false;
+        o.vis = false;
+        return;
+      }
+      if (!reduced) {
+        if (outClock >= 0) introPose(it, TOTAL - outClock - i * INTRO.stagger); // the intro, played backwards
+        else if (!o.done) introPose(it, introClock < 0 ? -1 : introClock - i * INTRO.stagger);
+      }
 
       const hov = state === "idle" && hoverIdx === i && o.done ? 1 : 0;
       a.hover += (hov - a.hover) * k;
@@ -868,6 +1032,22 @@ export function initLedge({ projects, imageCandidates, reduced = false }) {
       it.outlineMat.opacity = a.hover * (1 - a.lift) * 0.9;
     });
     spinBoost *= Math.exp(-dt * 1.6);
+    // page change bookkeeping
+    if (outResolve && outClock >= TOTAL + 0.1) {
+      const r = outResolve;
+      outResolve = null;
+      r(); // (outClock stays put: every case stays hidden until changePage swaps the page)
+    }
+    const allDone = items.every((it) => !it.active || it.ip.done);
+    if (inResolve && allDone) {
+      const r = inResolve;
+      inResolve = null;
+      r();
+    }
+    if (allDone !== lastReady) {
+      lastReady = allDone;
+      root.classList.toggle("is-ready", allDone);
+    }
 
     // hover wobble: the case tilts toward the cursor (damped spring → a little overshoot, then it settles).
     // Once a case is selected/opened there is no cursor-following any more: the disc only spins.

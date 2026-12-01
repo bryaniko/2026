@@ -66,6 +66,7 @@ uniform float uTendril;     // tendril intensity, 0..2
 uniform float uNoiseScale;  // noise frequency multiplier
 uniform float uSoftness;    // frontier half-width, CSS px
 uniform float uDrift;       // time evolution speed
+uniform float uInvert;      // 1 = mask inverted (used by the inward mode: the NEW page is what is left outside the blob)
 
 out vec4 outColor;
 
@@ -129,11 +130,11 @@ void main() {
   float inner = R * (1.0 - A_SUM) + cleanup - FIBRE_PX - THIN_MAX_PX - uSoftness * 2.0;
   float outer = R * (1.0 + A_SUM) * (1.0 + TENDRIL_REACH * uTendril) + cleanup + FIBRE_PX + SPECK_PX + uSoftness * 2.0;
   if (d < inner) {
-    outColor = vec4(1.0);
+    outColor = vec4(vec3(1.0 - uInvert), 1.0);
     return;
   }
   if (d > outer) {
-    outColor = vec4(0.0, 0.0, 0.0, 1.0);
+    outColor = vec4(vec3(uInvert), 1.0);
     return;
   }
 
@@ -207,7 +208,8 @@ void main() {
   }
 
   // coverage becomes the mask: white = show the NEW theme, black = still the OLD one
-  outColor = vec4(vec3(clamp(cov, 0.0, 1.0)), 1.0);
+  float c = clamp(cov, 0.0, 1.0);
+  outColor = vec4(vec3(mix(c, 1.0 - c, uInvert)), 1.0);
 }`;
 
 let gl = null, canvas = null, prog = null, uni = null, noiseTex = null, failed = false;
@@ -324,8 +326,9 @@ const farthestCorner = (x, y, w, h) =>
 /**
  * Run the spread. Call right after `transition.ready`. Resolves when the whole page is revealed.
  * `holdAnim` keeps the view transition alive; this function finishes it at the end.
+ * `inward: true` plays it from the screen edges towards the centre (used by the opening screen).
  */
-export function runInk({ x, y, duration = PARAMS.duration }) {
+export function runInk({ x, y, duration = PARAMS.duration, inward = false }) {
   return new Promise((resolve) => {
     const styleEl = document.getElementById(STYLE_ID);
     if (!styleEl || !warmUpInk() || !gl) return resolve(false);
@@ -352,6 +355,7 @@ export function runInk({ x, y, duration = PARAMS.duration }) {
     gl.uniform1f(uni("uNoiseScale"), PARAMS.noiseScale);
     gl.uniform1f(uni("uSoftness"), PARAMS.softness);
     gl.uniform1f(uni("uDrift"), PARAMS.drift);
+    gl.uniform1f(uni("uInvert"), inward ? 1 : 0);
 
     const maxDist = farthestCorner(x, y, vw, vh);
     // keeps the transition alive for exactly as long as the ink needs
@@ -372,12 +376,15 @@ export function runInk({ x, y, duration = PARAMS.duration }) {
       const time = (now - t0) / 1000;
       const lin = Math.min(1, time / duration);
       if (lin >= 1) return end();
-      const progress = 1 - Math.pow(1 - lin, 3); // power3.out, as in the original
-      const ramp = Math.max(0, (lin - SPREAD.cleanupFrom) / (1 - SPREAD.cleanupFrom));
-      const cleanup = Math.pow(ramp, SPREAD.cleanupPow) * maxDist * SPREAD.cleanupReach + Math.max(0, (lin - 0.97) / 0.03) * maxDist;
+      // inward mode = the same ink played backwards and inverted: it starts as a ring of ink at the screen edge
+      // (the old page covers everything) and flows towards the centre until the new page is all that is left
+      const k = inward ? 1 - lin : lin;
+      const progress = 1 - Math.pow(1 - k, 3); // power3.out, as in the original
+      const ramp = Math.max(0, (k - SPREAD.cleanupFrom) / (1 - SPREAD.cleanupFrom));
+      const cleanup = Math.pow(ramp, SPREAD.cleanupPow) * maxDist * SPREAD.cleanupReach + Math.max(0, (k - 0.97) / 0.03) * maxDist;
       gl.uniform1f(uni("uRadius"), progress * maxDist * SPREAD.growth);
       gl.uniform1f(uni("uCleanup"), cleanup);
-      gl.uniform1f(uni("uTime"), time);
+      gl.uniform1f(uni("uTime"), inward ? (1 - lin) * duration : time);
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       styleEl.textContent = frameCss(canvas.toDataURL("image/jpeg", 0.85));
       requestAnimationFrame(frame);

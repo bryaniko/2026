@@ -1,0 +1,110 @@
+/* preloader.css — opening screen: XREYZEN is drawn as vector outlines (Trim Paths, left → right) while the page loads,
+   glows when loaded, then the screen leaves with an ink bleed from the outside to the inside (see preloader.js).
+   Load it FIRST (in <head>, before the other stylesheets) so the cover is there at first paint. */
+
+#preloader {
+  --pl-bg: #0d1117;
+  --pl-stroke: #58a6ff;
+  --pl-stroke-2: #a371f7;
+  --pl-fill: #eaf2ff;
+  --pl-glow-a: rgba(88, 166, 255, 0.85);
+  --pl-glow-b: rgba(163, 113, 247, 0.55);
+  --pl-muted: #8b949e;
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: grid;
+  place-items: center;
+  background: var(--pl-bg);
+  pointer-events: all;
+  font-family: "JetBrains Mono", ui-monospace, monospace;
+}
+html[data-theme="light"] #preloader {
+  --pl-bg: #f3f6fb;
+  --pl-stroke: #0969da;
+  --pl-stroke-2: #8250df;
+  --pl-fill: #12306b;
+  --pl-glow-a: rgba(9, 105, 218, 0.5);
+  --pl-glow-b: rgba(130, 80, 223, 0.38);
+  --pl-muted: #5b646e;
+}
+
+/* safety net: if the script never runs, the cover removes itself after 12 s */
+#preloader:empty {
+  animation: pl-failsafe 0.01s 12s forwards;
+}
+@keyframes pl-failsafe {
+  to {
+    visibility: hidden;
+    pointer-events: none;
+  }
+}
+
+.pl-name {
+  width: min(78vw, 1040px);
+  height: auto;
+  overflow: visible;
+  transition: filter 0.9s ease;
+}
+
+/* Trim Paths: pathLength is 1, the dash covers the whole outline, the dash offset is the trim (1 = hidden, 0 = drawn) */
+.pl-path {
+  fill: transparent;
+  stroke: var(--pl-stroke);
+  stroke-width: 13;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1 2;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition: fill 0.7s ease, stroke 0.7s ease;
+}
+
+/* loaded: solid fill + glow in the theme colours */
+#preloader.is-filled .pl-path {
+  fill: var(--pl-fill);
+  stroke: var(--pl-fill);
+  stroke-width: 4;
+  transition-delay: calc(var(--i) * 70ms);
+}
+#preloader.is-filled .pl-name {
+  filter: drop-shadow(0 0 14px var(--pl-glow-a)) drop-shadow(0 0 46px var(--pl-glow-b));
+  animation: pl-glow 1.5s ease-in-out infinite alternate;
+}
+@keyframes pl-glow {
+  from {
+    filter: drop-shadow(0 0 14px var(--pl-glow-a)) drop-shadow(0 0 46px var(--pl-glow-b));
+  }
+  to {
+    filter: drop-shadow(0 0 24px var(--pl-glow-a)) drop-shadow(0 0 80px var(--pl-glow-b));
+  }
+}
+
+/* progress counter */
+.pl-count {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: clamp(24px, 6vh, 56px);
+  text-align: center;
+  font: 500 12px/1 "JetBrains Mono", ui-monospace, monospace;
+  letter-spacing: 0.22em;
+  color: var(--pl-muted);
+  transition: opacity 0.4s ease;
+}
+#preloader.is-filled .pl-count {
+  opacity: 0;
+}
+
+/* the page itself must not scroll while the cover is up (class is set/removed by preloader.js) */
+html.pl-lock {
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-path,
+  .pl-name {
+    transition: none;
+    animation: none !important;
+  }
+}
